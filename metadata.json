@@ -1,0 +1,6 @@
+{
+  "name": "工事台帳ワークスペース",
+  "description": "工事依頼台帳と工事出費台帳のExcelファイルを読み込み、元の書式を保持したまま閲覧・集計・編集・上書き保存できるPWA対応業務管理アプリ",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

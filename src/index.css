@@ -1,0 +1,320 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: "Plus Jakarta Sans", "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    color: #0f172a;
+    background-color: #f8fafc;
+  }
+
+  body {
+    font-feature-settings: "palt";
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dense office table scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* 工事一覧表：上部横スクロールバー＆表内スクロールコンテナ */
+.table-top-scrollbar {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: #94a3b8 #e2e8f0;
+}
+
+.table-top-scrollbar::-webkit-scrollbar {
+  height: 12px;
+}
+
+.table-top-scrollbar::-webkit-scrollbar-track {
+  background: #e2e8f0;
+}
+
+.table-top-scrollbar::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+  border-radius: 6px;
+  border: 2px solid #e2e8f0;
+}
+
+.table-top-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+
+.project-table-scroll,
+.ledger-table-scroll {
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+.project-table-scroll::-webkit-scrollbar,
+.ledger-table-scroll::-webkit-scrollbar {
+  width: 10px;
+  height: 0px;
+}
+
+.project-table-scroll::-webkit-scrollbar-track:vertical,
+.ledger-table-scroll::-webkit-scrollbar-track:vertical {
+  background: #f1f5f9;
+}
+
+.project-table-scroll::-webkit-scrollbar-thumb:vertical,
+.ledger-table-scroll::-webkit-scrollbar-thumb:vertical {
+  background: #94a3b8;
+  border-radius: 5px;
+  border: 2px solid #f1f5f9;
+}
+
+.project-table-scroll::-webkit-scrollbar-thumb:vertical:hover,
+.ledger-table-scroll::-webkit-scrollbar-thumb:vertical:hover {
+  background: #64748b;
+}
+
+.project-table-scroll::-webkit-scrollbar:horizontal,
+.ledger-table-scroll::-webkit-scrollbar:horizontal {
+  display: none;
+  height: 0px;
+}
+
+/* 業務表（画面表示）共通：項目名セル書式統一・ヘッダー/データ境目太線強調 */
+.office-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.office-table thead th {
+  text-align: center;
+  vertical-align: middle;
+  white-space: nowrap;
+  border-right: 1px solid #cbd5e1;
+  border-bottom: 1px solid #cbd5e1;
+}
+
+.office-table thead tr:first-child th:last-child {
+  border-right: none;
+}
+
+.office-table thead tr:last-child th,
+.office-table thead tr:first-child th[rowspan="2"] {
+  border-bottom: 2.5px solid #334155;
+}
+
+/* A4 Print & PDF Output Rules */
+.a4-page {
+  background: #ffffff;
+  color: #0f172a;
+  box-sizing: border-box;
+  padding: 10mm;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  overflow: hidden;
+}
+
+.a4-page-landscape {
+  width: 297mm;
+  min-height: 210mm;
+  height: 210mm;
+}
+
+.a4-page-portrait {
+  width: 210mm;
+  min-height: 297mm;
+  height: 297mm;
+}
+
+.print-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  empty-cells: show;
+  border: 1px solid #334155;
+  font-size: 7.75pt;
+  line-height: 1.3;
+}
+
+.print-table th,
+.print-table td {
+  border: 1px solid #334155;
+  padding: 2.5pt 3pt;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.print-table th {
+  background-color: #f1f5f9;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.print-table thead th {
+  text-align: center;
+  vertical-align: middle;
+}
+
+.print-table thead tr:last-child th,
+.print-table thead tr:first-child th[rowspan="2"] {
+  border-bottom: 2px solid #0f172a;
+}
+
+.print-table tfoot td,
+.print-table tfoot th {
+  background-color: #f8fafc;
+  border-top: 1.5px solid #1e293b;
+}
+
+.print-only-container {
+  display: none;
+}
+
+@media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  html,
+  body,
+  #root {
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    position: static !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .no-print,
+  .table-top-scrollbar {
+    display: none !important;
+  }
+
+  .project-table-scroll,
+  .ledger-table-scroll {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .print-only-container {
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+    position: static !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .a4-page,
+  .a4-page-landscape,
+  .a4-page-portrait {
+    width: 100% !important;
+    min-height: 0 !important;
+    height: auto !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    break-inside: avoid-page;
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .a4-page:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  .print-table {
+    width: 100% !important;
+    table-layout: fixed !important;
+    border-collapse: collapse !important;
+    empty-cells: show !important;
+    border: 0.75pt solid #1e293b !important;
+    font-size: 7.5pt !important;
+    line-height: 1.25 !important;
+  }
+
+  .print-table thead {
+    display: table-header-group;
+  }
+
+  .print-table tfoot {
+    display: table-row-group;
+  }
+
+  .print-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-table th,
+  .print-table td {
+    border: 0.75pt solid #1e293b !important;
+    padding: 2.25pt 2.75pt !important;
+    vertical-align: middle;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .print-table th {
+    background-color: #e2e8f0 !important;
+    font-weight: 700 !important;
+    color: #0f172a !important;
+  }
+
+  .print-table thead th {
+    text-align: center !important;
+    vertical-align: middle !important;
+  }
+
+  .print-table thead tr:last-child th,
+  .print-table thead tr:first-child th[rowspan="2"] {
+    border-bottom: 1.75pt solid #0f172a !important;
+  }
+
+  .print-table tfoot td,
+  .print-table tfoot th {
+    background-color: #f1f5f9 !important;
+    border-top: 1.25pt solid #0f172a !important;
+  }
+}
