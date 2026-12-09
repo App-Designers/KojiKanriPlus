@@ -68,6 +68,7 @@ import {
   formatPercent,
   formatTimestampForDisplay,
   formatTimestampForFile,
+  parsePeriodRangeText,
 } from './utils/format';
 import {
   loadAllCostLedgers,
@@ -115,6 +116,7 @@ function parsedSheetToCostLedger(
     proj.contractAmountTaxIncl,
     proj.contractAmountTaxExclThousands,
   );
+  const parsedPeriod = parsePeriodRangeText(sheet.meta.periodInSheet);
   return {
     projectKey: proj.id,
     sheetName: sheet.sheetName,
@@ -122,6 +124,8 @@ function parsedSheetToCostLedger(
       sheet.initialContractExcl > 0 ? sheet.initialContractExcl : fallbackExcl,
     changeAmountExcl: sheet.changeAmountExcl || 0,
     fixedCostMemo: sheet.fixedCostMemo || '',
+    periodStart: sheet.periodStart ?? (parsedPeriod.start || proj.startDate || ''),
+    periodEnd: sheet.periodEnd ?? (parsedPeriod.end || proj.completionDate || ''),
     items: sheet.items.map((it) => ({...it})),
     updatedAt: new Date().toISOString().slice(0, 10),
   };
@@ -839,6 +843,8 @@ export default function App() {
       ),
       changeAmountExcl: 0,
       fixedCostMemo: '',
+      periodStart: project.startDate,
+      periodEnd: project.completionDate,
       items: [],
       updatedAt: new Date().toISOString().slice(0, 10),
     };
@@ -858,6 +864,8 @@ export default function App() {
     const newParsed: ParsedCostSheet = {
       sheetName: clean,
       meta,
+      periodStart: ledgerWithSheet.periodStart,
+      periodEnd: ledgerWithSheet.periodEnd,
       initialContractExcl: ledgerWithSheet.initialContractExcl,
       changeAmountExcl: ledgerWithSheet.changeAmountExcl,
       fixedCostMemo: ledgerWithSheet.fixedCostMemo,
@@ -910,6 +918,8 @@ export default function App() {
       nextParsedSheets[linkedSheet] = {
         sheetName: linkedSheet,
         meta: updatedMeta,
+        periodStart: ledger.periodStart,
+        periodEnd: ledger.periodEnd,
         initialContractExcl: ledger.initialContractExcl,
         changeAmountExcl: ledger.changeAmountExcl,
         fixedCostMemo: ledger.fixedCostMemo,
@@ -1099,18 +1109,24 @@ export default function App() {
 
   // Project CRUD
   const handleCreateProjectAppend = (newProject: ConstructionProject) => {
+    const normalizedProject: ConstructionProject = {
+      ...newProject,
+      paymentChecked: newProject.paymentDate.trim()
+        ? true
+        : newProject.paymentChecked,
+    };
     setProjects((prev) => {
-      let uniqueId = newProject.id;
+      let uniqueId = normalizedProject.id;
       let suffix = 2;
       while (prev.some((p) => p.id === uniqueId)) {
-        uniqueId = `${newProject.id}#${suffix++}`;
+        uniqueId = `${normalizedProject.id}#${suffix++}`;
       }
-      return [...prev, {...newProject, id: uniqueId}];
+      return [...prev, {...normalizedProject, id: uniqueId}];
     });
     setDirtyList(true);
     showToast(
       'success',
-      `「${newProject.projectName}」を工事一覧表の末尾に追加しました。`,
+      `「${normalizedProject.projectName}」を工事一覧表の末尾に追加しました。`,
     );
   };
 
@@ -1120,20 +1136,45 @@ export default function App() {
     previousId?: string,
   ) => {
     if (mode === 'edit') {
+      const prevProj = projects.find((p) => p._rowKey === updated._rowKey);
+      const periodChanged =
+        prevProj !== undefined &&
+        (prevProj.startDate !== updated.startDate ||
+          prevProj.completionDate !== updated.completionDate);
+
       setProjects((prev) =>
         prev.map((p) => (p._rowKey === updated._rowKey ? updated : p)),
       );
       setDirtyList(true);
-      if (previousId && previousId !== updated.id) {
-        if (costLedgers[previousId]) {
-          setCostLedgers((prev) => {
-            const next = {...prev};
-            next[updated.id] = {...next[previousId], projectKey: updated.id};
+
+      const idChanged = Boolean(previousId && previousId !== updated.id);
+      const sourceKey = idChanged && previousId ? previousId : updated.id;
+      const baseLedger =
+        costLedgers[sourceKey] ??
+        (periodChanged ? effectiveCostLedgers[sourceKey] : undefined);
+
+      if (baseLedger && (idChanged || periodChanged)) {
+        setCostLedgers((prev) => {
+          const next = {...prev};
+          if (idChanged && previousId) {
             delete next[previousId];
-            saveAllCostLedgers(next);
-            return next;
-          });
-        }
+          }
+          next[updated.id] = {
+            ...baseLedger,
+            projectKey: updated.id,
+            ...(periodChanged
+              ? {
+                  periodStart: updated.startDate,
+                  periodEnd: updated.completionDate,
+                }
+              : {}),
+          };
+          saveAllCostLedgers(next);
+          return next;
+        });
+      }
+
+      if (idChanged && previousId) {
         if (sheetLinks[previousId]) {
           setSheetLinks((prev) => {
             const next = {...prev};
@@ -1148,6 +1189,18 @@ export default function App() {
           history: prev.history.map((k) => (k === previousId ? updated.id : k)),
         }));
       }
+
+      const linkedSheetName =
+        (previousId && sheetLinks[previousId]) || sheetLinks[updated.id];
+      if (
+        periodChanged &&
+        costWbState.workbook &&
+        linkedSheetName &&
+        costWbState.sheetNames.includes(linkedSheetName)
+      ) {
+        setDirtyCostWorkbook(true);
+      }
+
       showToast('success', `「${updated.projectName}」を更新しました。`);
     } else {
       setProjects((prev) => [...prev, updated]);

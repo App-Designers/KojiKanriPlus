@@ -53,13 +53,126 @@ export function createRowKey(): string {
   return `row_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
 }
 
+export function parseJapaneseOrIsoDate(input: string): string {
+  const text = (input || '').normalize('NFKC').trim();
+  if (!text) return '';
+
+  const formatYmd = (y: number, m: number, d: number): string => {
+    if (
+      !Number.isInteger(y) ||
+      !Number.isInteger(m) ||
+      !Number.isInteger(d) ||
+      y < 1900 ||
+      y > 2200 ||
+      m < 1 ||
+      m > 12 ||
+      d < 1 ||
+      d > 31
+    ) {
+      return '';
+    }
+    return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  };
+
+  // Western YYYY-M-D / YYYY/M/D / YYYY.M.D / YYYY年M月D日
+  const westMatch = text.match(
+    /^(\d{4})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]\s*(\d{1,2})\s*日?$/,
+  );
+  if (westMatch) {
+    return formatYmd(
+      Number(westMatch[1]),
+      Number(westMatch[2]),
+      Number(westMatch[3]),
+    );
+  }
+
+  // Japanese Era: 令和 / 平成 / 昭和 or R / H / S
+  const eraMatch = text.match(
+    /^(令和|平成|昭和|[RHSrhs])\s*(元|\d{1,2})\s*[年./\-]\s*(\d{1,2})\s*[月./\-]\s*(\d{1,2})\s*日?$/,
+  );
+  if (eraMatch) {
+    const eraToken = eraMatch[1].toUpperCase();
+    const eraYear = eraMatch[2] === '元' ? 1 : Number(eraMatch[2]);
+    let baseYear = 0;
+    if (eraToken === '令和' || eraToken === 'R') baseYear = 2018;
+    else if (eraToken === '平成' || eraToken === 'H') baseYear = 1988;
+    else if (eraToken === '昭和' || eraToken === 'S') baseYear = 1925;
+    if (baseYear > 0) {
+      return formatYmd(
+        baseYear + eraYear,
+        Number(eraMatch[3]),
+        Number(eraMatch[4]),
+      );
+    }
+  }
+
+  return '';
+}
+
 export function normalizeDateString(input: string): string {
   const trimmed = input.trim();
   if (!trimmed) return '';
-  const slash = trimmed.replace(/\//g, '-');
-  const match = slash.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
-  if (!match) return trimmed;
-  return `${match[1]}-${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')}`;
+  const parsed = parseJapaneseOrIsoDate(trimmed);
+  return parsed || trimmed;
+}
+
+export function parsePeriodRangeText(raw: string): {
+  start: string;
+  end: string;
+} {
+  const text = (raw || '').normalize('NFKC').trim();
+  if (!text) return {start: '', end: ''};
+
+  const extractSingleDate = (part: string): string => {
+    const cleaned = part.replace(/^[自至\s:：]+/, '').trim();
+    if (!cleaned || cleaned === '未定' || cleaned === '未入力') return '';
+    const direct = parseJapaneseOrIsoDate(cleaned);
+    if (direct) return direct;
+    const tokenMatch = cleaned.match(
+      /(?:\d{4}\s*[-/.年]\s*\d{1,2}\s*[-/.月]\s*\d{1,2}\s*日?|(?:令和|平成|昭和|[RHSrhs])\s*(?:元|\d{1,2})\s*[年./\-]\s*\d{1,2}\s*[月./\-]\s*\d{1,2}\s*日?)/,
+    );
+    return tokenMatch ? parseJapaneseOrIsoDate(tokenMatch[0]) : '';
+  };
+
+  // Explicit range split (e.g., "2026-04-15 〜 2026-06-25", "自 R8.4.1 至 R8.9.30")
+  const parts = text
+    .split(/\s*(?:〜|～|~|－|−|―|—|から|至)\s*|\s+-\s+/)
+    .filter((p) => p.trim() !== '');
+
+  if (parts.length >= 2) {
+    return {
+      start: extractSingleDate(parts[0] ?? ''),
+      end: extractSingleDate(parts[1] ?? ''),
+    };
+  }
+
+  // Fallback: scan multiple date tokens separated by whitespace
+  const globalPattern =
+    /(?:\d{4}\s*[-/.年]\s*\d{1,2}\s*[-/.月]\s*\d{1,2}\s*日?|(?:令和|平成|昭和|[RHSrhs])\s*(?:元|\d{1,2})\s*[年./\-]\s*\d{1,2}\s*[月./\-]\s*\d{1,2}\s*日?)/g;
+  const matches = text.match(globalPattern) ?? [];
+  if (matches.length >= 2) {
+    return {
+      start: parseJapaneseOrIsoDate(matches[0] ?? ''),
+      end: parseJapaneseOrIsoDate(matches[1] ?? ''),
+    };
+  }
+  if (matches.length === 1) {
+    return {
+      start: parseJapaneseOrIsoDate(matches[0] ?? ''),
+      end: '',
+    };
+  }
+
+  return {start: '', end: ''};
+}
+
+export function formatPeriodRangeText(start?: string, end?: string): string {
+  const s = (start || '').trim();
+  const e = (end || '').trim();
+  if (!s && !e) return '';
+  if (s && e) return `${s} 〜 ${e}`;
+  if (s) return `${s} 〜 未定`;
+  return `未定 〜 ${e}`;
 }
 
 export interface CostLedgerSummary {

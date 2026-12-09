@@ -576,7 +576,8 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                   <tr>
                     <th className="text-left">工期</th>
                     <td colSpan={3} className="font-mono-tabular">
-                      {proj.startDate || '未定'} 〜 {proj.completionDate || '未定'}
+                      {(ledger?.periodStart ?? proj.startDate) || '未定'} 〜{' '}
+                      {(ledger?.periodEnd ?? proj.completionDate) || '未定'}
                     </td>
                   </tr>
                   <tr>

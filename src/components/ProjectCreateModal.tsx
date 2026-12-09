@@ -32,6 +32,8 @@ export const ProjectCreateModal: React.FC<ProjectCreateModalProps> = ({
   const [location, setLocation] = useState('');
   const [taxInclText, setTaxInclText] = useState('');
   const [exclThousandsText, setExclThousandsText] = useState('');
+  const [startDate, setStartDate] = useState('');
+  const [completionDate, setCompletionDate] = useState('');
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -45,6 +47,8 @@ export const ProjectCreateModal: React.FC<ProjectCreateModalProps> = ({
     setLocation('');
     setTaxInclText('');
     setExclThousandsText('');
+    setStartDate('');
+    setCompletionDate('');
     setError('');
   }, [open, masters]);
 
@@ -115,9 +119,9 @@ export const ProjectCreateModal: React.FC<ProjectCreateModalProps> = ({
       paymentChecked: false,
       invoiceDate: '',
       paymentDate: '',
-      startDate: '',
+      startDate: startDate.trim(),
       startStatus: '',
-      completionDate: '',
+      completionDate: completionDate.trim(),
       completionStatus: '',
       notes: '',
     };
@@ -125,6 +129,10 @@ export const ProjectCreateModal: React.FC<ProjectCreateModalProps> = ({
     onCreate(newProject);
     onClose();
   };
+
+  const hasReversePeriod = Boolean(
+    startDate && completionDate && completionDate < startDate,
+  );
 
   return (
     <div
@@ -139,7 +147,7 @@ export const ProjectCreateModal: React.FC<ProjectCreateModalProps> = ({
               新規工事の追加（一覧表の末尾に追加）
             </h2>
             <p className="text-xs text-slate-500">
-              左列の「元請or下請」から「請負金額」までを手入力して保存します。入金確認・着工・完成等は後から編集できます。
+              左列の「元請or下請」〜「請負金額」と「工期」を入力して保存します。入金確認や着工・完成状態等は後から編集できます。
             </p>
           </div>
           <button
@@ -301,6 +309,46 @@ export const ProjectCreateModal: React.FC<ProjectCreateModalProps> = ({
                 千円単位で入力すると「税込（円）」を自動換算します
               </p>
             </div>
+          </div>
+
+          <div className="rounded-md border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-medium text-slate-700">
+                8. 工期（開始日・終了日／自・至）
+              </span>
+              <span className="text-[11px] text-slate-500">
+                片方のみ・空欄でも登録可（原価台帳の工期欄にも連動）
+              </span>
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                  開始日（自／着工日）
+                </label>
+                <input
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-mono-tabular text-slate-900 focus:border-blue-600 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                  終了日（至／完成予定日）
+                </label>
+                <input
+                  type="date"
+                  value={completionDate}
+                  onChange={(e) => setCompletionDate(e.target.value)}
+                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-mono-tabular text-slate-900 focus:border-blue-600 focus:outline-none"
+                />
+              </div>
+            </div>
+            {hasReversePeriod && (
+              <p className="text-[11px] font-medium text-amber-700">
+                ※ 終了日が開始日より前の日付になっています（このまま保存可能です）。
+              </p>
+            )}
           </div>
 
           <div className="flex items-center justify-end gap-3 border-t border-slate-200 pt-4">

@@ -26,7 +26,9 @@ import {
   calcTaxInclFromExclThousands,
   computeCostLedgerSummary,
   createRowKey,
+  formatPeriodRangeText,
   normalizeDateString,
+  parsePeriodRangeText,
 } from '../utils/format';
 
 export interface FilePickerAcceptType {
@@ -689,6 +691,11 @@ export function parseProjectsFromExcel(
     seenKeys.set(linkKey, count);
     if (count > 1) linkKey = `${linkKey}#${count}`;
 
+    const paymentDate = cellToDateString(getVal('paymentDate'));
+    const paymentChecked = paymentDate
+      ? true
+      : cellToBooleanCheck(getVal('paymentChecked'));
+
     existingRowNumbers.push(r);
     records.push({
       _rowKey: createRowKey(),
@@ -702,9 +709,9 @@ export function parseProjectsFromExcel(
       location: cellToString(getVal('location')),
       contractAmountTaxIncl: taxIncl,
       contractAmountTaxExclThousands: exclThousands,
-      paymentChecked: cellToBooleanCheck(getVal('paymentChecked')),
+      paymentChecked,
       invoiceDate: cellToDateString(getVal('invoiceDate')),
-      paymentDate: cellToDateString(getVal('paymentDate')),
+      paymentDate,
       startDate: cellToDateString(getVal('startDate')),
       startStatus: cellToString(getVal('startStatus')),
       completionDate: cellToDateString(getVal('completionDate')),
@@ -1341,6 +1348,7 @@ export function parseCostLedgerWorkbook(
     let locationInSheet = '';
     let clientInSheet = '';
     let periodInSheet = '';
+    let periodCell: string | undefined;
     let initialContractExcl = 0;
     let changeAmountExcl = 0;
     let fixedCostMemo = '';
@@ -1379,9 +1387,18 @@ export function parseCostLedgerWorkbook(
         ) {
           const hit = findNextNonEmptyCellAddressAndValue(ws, r, c);
           if (hit) clientInSheet = cellToString(hit.value);
-        } else if (cleanLabel.startsWith('工期') && !periodInSheet) {
-          const hit = findNextNonEmptyCellAddressAndValue(ws, r, c);
-          if (hit) periodInSheet = cellToString(hit.value);
+        } else if (cleanLabel.startsWith('工期') && !periodCell) {
+          if (txt.includes('工期:') || txt.includes('工期：')) {
+            periodInSheet = txt.split(/[:：]/).slice(1).join(':').trim();
+            periodCell =
+              row.getCell(c).master?.address ?? row.getCell(c).address;
+          } else {
+            const hit = findSummaryValueCell(ws, r, c, false);
+            if (hit) {
+              periodInSheet = cellToString(hit.value);
+              periodCell = hit.address;
+            }
+          }
         } else if (
           cleanLabel.includes('当初請負') &&
           !initialContractCell
@@ -1530,6 +1547,8 @@ export function parseCostLedgerWorkbook(
       }
     }
 
+    const parsedPeriod = parsePeriodRangeText(periodInSheet);
+
     result[ws.name] = {
       sheetName: ws.name,
       meta: {
@@ -1538,6 +1557,7 @@ export function parseCostLedgerWorkbook(
         locationInSheet,
         clientInSheet,
         periodInSheet,
+        periodCell,
         headerRowNumber,
         dataStartRowNumber,
         existingDetailRowNumbers,
@@ -1547,6 +1567,8 @@ export function parseCostLedgerWorkbook(
         fixedMemoCell,
         summaryCells,
       },
+      periodStart: parsedPeriod.start || undefined,
+      periodEnd: parsedPeriod.end || undefined,
       initialContractExcl,
       changeAmountExcl,
       fixedCostMemo,
@@ -1710,12 +1732,16 @@ function populateCostSheetTemplate(
   setMeta('A3', 'B3', '工事場所', proj.location);
   ws.mergeCells('B4:D4');
   setMeta('A4', 'B4', '発注者', proj.client);
+  const pStart = ledger.periodStart ?? proj.startDate ?? '';
+  const pEnd = ledger.periodEnd ?? proj.completionDate ?? '';
+  const formattedPeriod = formatPeriodRangeText(pStart, pEnd);
+
   ws.mergeCells('B5:D5');
   setMeta(
     'A5',
     'B5',
     '工期',
-    `${proj.startDate || '未定'} 〜 ${proj.completionDate || '未定'}`,
+    formattedPeriod || '未定 〜 未定',
   );
   setMeta(
     'A6',
@@ -1865,7 +1891,8 @@ function populateCostSheetTemplate(
     projectTitleInSheet: proj.projectName,
     locationInSheet: proj.location,
     clientInSheet: proj.client,
-    periodInSheet: `${proj.startDate || '未定'} 〜 ${proj.completionDate || '未定'}`,
+    periodInSheet: formattedPeriod || '未定 〜 未定',
+    periodCell: 'B5',
     headerRowNumber: 9,
     dataStartRowNumber: 10,
     existingDetailRowNumbers,
@@ -1923,7 +1950,7 @@ export function syncCostLedgerSheetInWorkbook(
 
   const summary = computeCostLedgerSummary(ledger);
 
-  // 1. ヘッダー金額・固定費メモを書き戻す（数式がある場合は数式を保持しresultを更新）
+  // 1. ヘッダー金額・工期・固定費メモを書き戻す（数式がある場合は数式を保持しresultを更新）
   writeNumericOrFormulaResult(
     ws,
     existingMeta.initialContractCell,
@@ -1936,6 +1963,42 @@ export function syncCostLedgerSheetInWorkbook(
     Number(ledger.changeAmountExcl) || 0,
     '¥#,##0',
   );
+
+  let targetPeriodCell = existingMeta.periodCell;
+  if (!targetPeriodCell) {
+    for (let r = 1; r <= Math.min(18, Math.max(ws.rowCount, 10)); r++) {
+      const row = ws.getRow(r);
+      const maxCol = Math.max(ws.columnCount, row.cellCount, 8);
+      for (let c = 1; c <= maxCol; c++) {
+        const txt = cellToString(row.getCell(c).value);
+        const cleanLabel = txt.replace(/[\s：:]/g, '');
+        if (cleanLabel.startsWith('工期')) {
+          if (txt.includes('工期:') || txt.includes('工期：')) {
+            targetPeriodCell =
+              row.getCell(c).master?.address ?? row.getCell(c).address;
+          } else {
+            const hit = findSummaryValueCell(ws, r, c, false);
+            if (hit) targetPeriodCell = hit.address;
+          }
+          break;
+        }
+      }
+      if (targetPeriodCell) break;
+    }
+  }
+  const effectiveStart = ledger.periodStart ?? proj.startDate ?? '';
+  const effectiveEnd = ledger.periodEnd ?? proj.completionDate ?? '';
+  const nextPeriodText = formatPeriodRangeText(effectiveStart, effectiveEnd);
+  if (targetPeriodCell) {
+    const pCell = resolveMasterCell(ws.getCell(targetPeriodCell));
+    const curPeriod = cellToString(pCell.value);
+    if (curPeriod.startsWith('工期:') || curPeriod.startsWith('工期：')) {
+      pCell.value = `工期: ${nextPeriodText || '未定 〜 未定'}`;
+    } else {
+      pCell.value = nextPeriodText;
+    }
+  }
+
   if (existingMeta.fixedMemoCell) {
     const c = resolveMasterCell(ws.getCell(existingMeta.fixedMemoCell));
     const cur = cellToString(c.value);
@@ -2167,6 +2230,8 @@ export function syncCostLedgerSheetInWorkbook(
 
   return {
     ...existingMeta,
+    periodInSheet: nextPeriodText,
+    periodCell: targetPeriodCell,
     existingDetailRowNumbers: nextRowNumbers,
     summaryCells,
   };
@@ -2327,7 +2392,8 @@ export async function createSampleProjectListWorkbook(): Promise<{
     row.getCell(6).value = item.location;
     row.getCell(7).value = item.contractAmountTaxIncl;
     row.getCell(8).value = item.contractAmountTaxExclThousands;
-    row.getCell(9).value = item.paymentChecked ? '済' : '未';
+    const resolvedPaid = item.paymentDate ? true : item.paymentChecked;
+    row.getCell(9).value = resolvedPaid ? '済' : '未';
     row.getCell(10).value = toExcelDateOrNull(item.invoiceDate);
     row.getCell(11).value = toExcelDateOrNull(item.paymentDate);
     row.getCell(12).value = toExcelDateOrNull(item.startDate);
@@ -2373,7 +2439,12 @@ export async function createSampleProjectListWorkbook(): Promise<{
     }
 
     existingRowNumbers.push(r);
-    return {...item, _rowKey: createRowKey(), _excelRowNumber: r};
+    return {
+      ...item,
+      paymentChecked: resolvedPaid,
+      _rowKey: createRowKey(),
+      _excelRowNumber: r,
+    };
   });
 
   const sumWs = wb.addWorksheet('年度集計');
@@ -2457,6 +2528,8 @@ export async function exportCostLedgersToExcel(
   targets.forEach((proj, idx) => {
     const ledger: CostLedgerData = ledgersMap[proj.id] ?? {
       projectKey: proj.id,
+      periodStart: proj.startDate,
+      periodEnd: proj.completionDate,
       initialContractExcl: calcTaxExclYenFromProject(
         proj.contractAmountTaxIncl,
         proj.contractAmountTaxExclThousands,

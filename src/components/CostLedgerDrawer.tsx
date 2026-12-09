@@ -128,6 +128,8 @@ export const CostLedgerDrawer: React.FC<CostLedgerDrawerProps> = ({
     return {
       projectKey: project?.id ?? '',
       sheetName: linkedSheetName,
+      periodStart: project?.startDate ?? '',
+      periodEnd: project?.completionDate ?? '',
       initialContractExcl: defaultInitialExcl,
       changeAmountExcl: 0,
       fixedCostMemo: '',
@@ -789,11 +791,73 @@ export const CostLedgerDrawer: React.FC<CostLedgerDrawerProps> = ({
                       {project.client || '—'}
                     </dd>
                   </div>
-                  <div className="grid grid-cols-3 gap-2 px-4 py-1.5 min-w-0">
-                    <dt className="font-medium text-slate-500">工期（自〜至）</dt>
-                    <dd className="col-span-2 min-w-0 font-mono-tabular text-slate-800 break-words">
-                      {project.startDate || '未定'} 〜{' '}
-                      {project.completionDate || '未定'}
+                  <div className="grid grid-cols-3 gap-2 items-start px-4 py-1.5 min-w-0">
+                    <dt className="font-medium text-slate-500 pt-1">
+                      工期（自〜至）
+                    </dt>
+                    <dd className="col-span-2 min-w-0 space-y-1">
+                      {(() => {
+                        const periodStartVal =
+                          activeLedger.periodStart ?? project.startDate ?? '';
+                        const periodEndVal =
+                          activeLedger.periodEnd ?? project.completionDate ?? '';
+                        const hasReversePeriod = Boolean(
+                          periodStartVal &&
+                            periodEndVal &&
+                            periodEndVal < periodStartVal,
+                        );
+                        return (
+                          <>
+                            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                              <input
+                                type="date"
+                                aria-label="工期 開始日（自）"
+                                value={periodStartVal}
+                                onChange={(e) =>
+                                  commitLedger({
+                                    periodStart: e.target.value,
+                                    periodEnd: periodEndVal,
+                                  })
+                                }
+                                className="min-w-0 flex-1 rounded border border-slate-300 bg-white px-2 py-1 text-xs font-mono-tabular text-slate-900 focus:border-blue-600 focus:outline-none"
+                              />
+                              <span className="text-slate-400 shrink-0">〜</span>
+                              <input
+                                type="date"
+                                aria-label="工期 終了日（至）"
+                                value={periodEndVal}
+                                onChange={(e) =>
+                                  commitLedger({
+                                    periodStart: periodStartVal,
+                                    periodEnd: e.target.value,
+                                  })
+                                }
+                                className="min-w-0 flex-1 rounded border border-slate-300 bg-white px-2 py-1 text-xs font-mono-tabular text-slate-900 focus:border-blue-600 focus:outline-none"
+                              />
+                              {(periodStartVal || periodEndVal) && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    commitLedger({
+                                      periodStart: '',
+                                      periodEnd: '',
+                                    })
+                                  }
+                                  title="工期の日付をクリア"
+                                  className="rounded border border-slate-200 bg-slate-50 px-1.5 py-1 text-[11px] text-slate-500 hover:bg-slate-100 hover:text-slate-800 cursor-pointer shrink-0"
+                                >
+                                  クリア
+                                </button>
+                              )}
+                            </div>
+                            {hasReversePeriod && (
+                              <p className="text-[11px] font-medium text-amber-700">
+                                ※ 終了日が開始日より前の日付になっています（保存は可能です）
+                              </p>
+                            )}
+                          </>
+                        );
+                      })()}
                     </dd>
                   </div>
                   <div className="grid grid-cols-3 gap-2 items-center px-4 py-1.5 bg-slate-50/40 min-w-0">

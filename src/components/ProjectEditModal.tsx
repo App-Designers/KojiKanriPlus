@@ -302,107 +302,126 @@ export const ProjectEditModal: React.FC<ProjectEditModalProps> = ({
           </div>
 
           {/* Payment Confirmation */}
-          <div className="grid grid-cols-1 gap-4 rounded-md border border-slate-200 p-4 sm:grid-cols-3">
-            <div className="flex items-center">
-              <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-800 cursor-pointer">
+          <div className="rounded-md border border-slate-200 p-4 space-y-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="flex items-center">
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-800 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.paymentChecked}
+                    onChange={(e) =>
+                      setForm({...form, paymentChecked: e.target.checked})
+                    }
+                    className="h-4 w-4 rounded border-slate-300 text-blue-700"
+                  />
+                  <span>入金確認済み（済）</span>
+                </label>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  請求日
+                </label>
                 <input
-                  type="checkbox"
-                  checked={form.paymentChecked}
+                  type="date"
+                  value={form.invoiceDate}
                   onChange={(e) =>
-                    setForm({...form, paymentChecked: e.target.checked})
+                    setForm({...form, invoiceDate: e.target.value})
                   }
-                  className="h-4 w-4 rounded border-slate-300 text-blue-700"
+                  className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm font-mono-tabular"
                 />
-                <span>入金確認済み（済）</span>
-              </label>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  入金日
+                </label>
+                <input
+                  type="date"
+                  value={form.paymentDate}
+                  onChange={(e) => {
+                    const nextPaymentDate = e.target.value;
+                    setForm({
+                      ...form,
+                      paymentDate: nextPaymentDate,
+                      paymentChecked: nextPaymentDate.trim() !== '',
+                    });
+                  }}
+                  className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm font-mono-tabular"
+                />
+              </div>
             </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                請求日
-              </label>
-              <input
-                type="date"
-                value={form.invoiceDate}
-                onChange={(e) =>
-                  setForm({...form, invoiceDate: e.target.value})
-                }
-                className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm font-mono-tabular"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                入金日
-              </label>
-              <input
-                type="date"
-                value={form.paymentDate}
-                onChange={(e) =>
-                  setForm({...form, paymentDate: e.target.value})
-                }
-                className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm font-mono-tabular"
-              />
-            </div>
+            <p className="text-[11px] text-slate-500">
+              ※ 入金日を入力すると「入金確認済み（済）」が自動でONになり、空欄にするとOFFになります（手動でのチェック切替も可能です）。
+            </p>
           </div>
 
-          {/* Schedule Start / Completion */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                着工日
-              </label>
-              <input
-                type="date"
-                value={form.startDate}
-                onChange={(e) => setForm({...form, startDate: e.target.value})}
-                className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm font-mono-tabular"
-              />
+          {/* Schedule Start / Completion (工期) */}
+          <div className="space-y-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  着工日（工期・自）
+                </label>
+                <input
+                  type="date"
+                  value={form.startDate}
+                  onChange={(e) => setForm({...form, startDate: e.target.value})}
+                  className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm font-mono-tabular"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  着工状態
+                </label>
+                <select
+                  value={form.startStatus}
+                  onChange={(e) =>
+                    setForm({...form, startStatus: e.target.value})
+                  }
+                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                >
+                  <option value="">（未入力）</option>
+                  <option value="未着工">未着工</option>
+                  <option value="着工済">着工済</option>
+                  <option value="施工中">施工中</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  完成日（工期・至）
+                </label>
+                <input
+                  type="date"
+                  value={form.completionDate}
+                  onChange={(e) =>
+                    setForm({...form, completionDate: e.target.value})
+                  }
+                  className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm font-mono-tabular"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  完成状態
+                </label>
+                <select
+                  value={form.completionStatus}
+                  onChange={(e) =>
+                    setForm({...form, completionStatus: e.target.value})
+                  }
+                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                >
+                  <option value="">（未入力）</option>
+                  <option value="未完成">未完成</option>
+                  <option value="完成">完成</option>
+                </select>
+              </div>
             </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                着工状態
-              </label>
-              <select
-                value={form.startStatus}
-                onChange={(e) =>
-                  setForm({...form, startStatus: e.target.value})
-                }
-                className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm"
-              >
-                <option value="">（未入力）</option>
-                <option value="未着工">未着工</option>
-                <option value="着工済">着工済</option>
-                <option value="施工中">施工中</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                完成日
-              </label>
-              <input
-                type="date"
-                value={form.completionDate}
-                onChange={(e) =>
-                  setForm({...form, completionDate: e.target.value})
-                }
-                className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm font-mono-tabular"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                完成状態
-              </label>
-              <select
-                value={form.completionStatus}
-                onChange={(e) =>
-                  setForm({...form, completionStatus: e.target.value})
-                }
-                className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm"
-              >
-                <option value="">（未入力）</option>
-                <option value="未完成">未完成</option>
-                <option value="完成">完成</option>
-              </select>
-            </div>
+            {form.startDate &&
+              form.completionDate &&
+              form.completionDate < form.startDate && (
+                <p className="text-[11px] font-medium text-amber-700">
+                  ※ 完成日（至）が着工日（自）より前の日付になっています（このまま保存可能です）。
+                </p>
+              )}
           </div>
 
           <div>

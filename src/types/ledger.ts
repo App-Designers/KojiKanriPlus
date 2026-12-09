@@ -44,6 +44,8 @@ export interface CostLineItem {
 export interface CostLedgerData {
   projectKey: string;
   sheetName?: string;
+  periodStart?: string; // 工期・開始日 (YYYY-MM-DD)
+  periodEnd?: string; // 工期・終了日 (YYYY-MM-DD)
   initialContractExcl: number; // 当初請負額（税抜・円）
   changeAmountExcl: number; // 増減額（税抜・円）
   fixedCostMemo: string; // 固定費メモ欄
@@ -71,6 +73,7 @@ export interface CostSheetLayoutMeta {
   locationInSheet: string;
   clientInSheet: string;
   periodInSheet: string;
+  periodCell?: string;
   headerRowNumber: number;
   dataStartRowNumber: number;
   existingDetailRowNumbers: number[];
@@ -92,6 +95,8 @@ export interface CostSheetLayoutMeta {
 export interface ParsedCostSheet {
   sheetName: string;
   meta: CostSheetLayoutMeta;
+  periodStart?: string;
+  periodEnd?: string;
   initialContractExcl: number;
   changeAmountExcl: number;
   fixedCostMemo: string;
